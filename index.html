@@ -224,7 +224,9 @@ async function sbPatch(path,body){
 }
 async function amIAllowed(){
   const token=await authHeader();
-  const r=await fetch(`${SB_URL}/rest/v1/rpc/am_i_allowed`,{method:"POST",headers:{apikey:SB_KEY,Authorization:`Bearer ${token}`,"Content-Type":"application/json"}});
+  /* Per-person allow-list (public.app_access), not a domain check. Same function backs the
+     RLS policies so the gate and the data agree. */
+  const r=await fetch(`${SB_URL}/rest/v1/rpc/can_access`,{method:"POST",headers:{apikey:SB_KEY,Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({p_app:"resource_tracker"})});
   if(!r.ok)return false;
   return await r.json();
 }
@@ -563,7 +565,7 @@ async function showApp(session){
   try{allowed=await amIAllowed();}catch(err){console.error(err);}
   if(!allowed){
     const who=session.user.email||'this account';
-    showGate(`Signed in as ${who}, but that account isn't recognized as a Waypost account. Contact Rob if this seems wrong.`,true);
+    showGate(`Signed in as ${who}, but that account doesn't have access to the Resource Tracker. Ask Rob to add you.`,true);
     return;
   }
   document.getElementById('authgate').style.display='none';
