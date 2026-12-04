@@ -414,7 +414,7 @@ function renderPeople(){
   });
   const totLoad=WEEKS.map(w=>{let v=0;rows.forEach(({e,i})=>v+=hoursFor(i,w.iso));return v;});
   const totalCap=advIds.reduce((s,id)=>s+(CAPMAP[id].cap||0),0);
-  h+=`<div class="tl-label" style="font-weight:800"><span class="c">All advisors</span><span class="m">${totLoad[0].toFixed(0)}${totalCap?'/'+totalCap:''} hrs now · ${advIds.length} active advisors</span></div>`;
+  h+=`<div class="tl-label" style="font-weight:800"><span class="c">All advisors (assigned)</span><span class="m">${totLoad[0].toFixed(0)}${totalCap?'/'+totalCap:''} hrs now · ${advIds.length} active advisors</span></div>`;
   h+=`<div class="tl-track" style="background:var(--smoke)">${gridLines()}<div class="tl-today" style="left:${today}%"></div>${loadCells(totLoad,totalCap)}</div>`;
   const uRows=filtered().filter(({e})=>e.adv===UNASSIGNED);
   const uStages=STAGE_ORDER.filter(st=>st!=='Closed Won'||uRows.some(({e})=>e.stage===st));
@@ -429,6 +429,10 @@ function renderPeople(){
       h+=`<div class="tl-track">${gridLines()}<div class="tl-today" style="left:${today}%"></div>${stageCells(load,PILL[st])}</div>`;
     });
   }
+  const allLoad=WEEKS.map(w=>{let v=0;filtered().forEach(({e,i})=>{if(e.advId||e.adv===UNASSIGNED)v+=hoursFor(i,w.iso);});return v;});
+  const allPeak=Math.max(0,...allLoad);
+  h+=`<div class="tl-label" style="font-weight:800;border-top:2px solid var(--smoke)"><span class="c">Total demand (assigned + unassigned)</span><span class="m">${allLoad[0].toFixed(0)}${totalCap?'/'+totalCap:''} hrs now · peak ${allPeak.toFixed(0)} hrs/wk vs. bench capacity</span></div>`;
+  h+=`<div class="tl-track" style="background:var(--smoke);border-top:2px solid var(--smoke)">${gridLines()}<div class="tl-today" style="left:${today}%"></div>${loadCells(allLoad,totalCap)}</div>`;
   h+=`</div><div class="legend"><span><span class="sw" style="background:var(--g-fill);border-color:var(--g-bd)"></span>Under 70% capacity</span><span><span class="sw" style="background:var(--a-fill);border-color:var(--a-bd)"></span>70–100%</span><span><span class="sw" style="background:var(--r-fill);border-color:var(--r-bd)"></span>Over capacity</span><span><span class="sw" style="background:var(--z-fill);border-color:var(--z-bd)"></span>No hours that week</span>${uStages.map(st=>`<span><span class="sw" style="background:${FILL[PILL[st]]};border-color:${BD[PILL[st]]}"></span>Unassigned: ${st==='Closed Won'?'Active Projects':STAGE_LABEL[st]}</span>`).join('')}<span class="hint">Click any advisor or unassigned row for the engagements behind it.</span></div></div>`;
   document.getElementById('view').innerHTML=h;
 }
