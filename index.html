@@ -103,7 +103,7 @@
   .adv-unassigned{color:var(--u-bd);font-weight:800;font-style:italic}
 
   .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800}
-  .pill.won{background:#e3eefb;color:#1f5e9e} .pill.cr{background:#ece6f8;color:#5a3fa0} .pill.prop{background:#fdeede;color:#c4631a}
+  .pill.won{background:#e3eefb;color:#1f5e9e} .pill.cr{background:#ece6f8;color:#5a3fa0} .pill.prop{background:#fdeede;color:#c4631a} .pill.scope{background:#e2f3ec;color:#136b4f}
   .legend{display:flex;gap:16px;flex-wrap:wrap;align-items:center;padding:11px 18px;font-size:12px;color:#55606a;border-top:1px solid var(--bone)}
   .sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px;border:1px solid}
   .chartwrap{position:relative;height:300px;padding:16px 18px}
@@ -186,7 +186,7 @@
       <button data-h="ye">Year end</button>
     </div>
     <select id="fAM"><option value="">All AMs</option></select>
-    <select id="fStage"><option value="">All stages</option><option value="Closed Won">Active Projects</option><option>Contract Review</option><option>Proposal</option></select>
+    <select id="fStage"><option value="">All stages</option><option value="Closed Won">Active Projects</option><option>Contract Review</option><option>Proposal</option><option>Scoping</option></select>
     <div class="spacer"></div>
     <div class="seg role" id="role"><button data-r="admin" class="active">Admin</button><button data-r="viewer">Viewer</button></div>
     <button class="btn toggle" id="editBtn" style="display:none">✎ Edit</button>
@@ -239,10 +239,10 @@ async function runHubspotSync(){
 }
 
 /* ===== State ===== */
-const STAGE_ORDER=["Closed Won","Contract Review","Proposal"];
-const SC={"Closed Won":"#378ADD","Contract Review":"#7C5CCB","Proposal":"#EF9F27"};
-const PILL={"Closed Won":"won","Contract Review":"cr","Proposal":"prop"};
-const STAGE_LABEL={"Closed Won":"Active Projects","Contract Review":"Contract Review","Proposal":"Proposal"};
+const STAGE_ORDER=["Closed Won","Contract Review","Proposal","Scoping"];
+const SC={"Closed Won":"#378ADD","Contract Review":"#7C5CCB","Proposal":"#EF9F27","Scoping":"#1D9E75"};
+const PILL={"Closed Won":"won","Contract Review":"cr","Proposal":"prop","Scoping":"scope"};
+const STAGE_LABEL={"Closed Won":"Active Projects","Contract Review":"Contract Review","Proposal":"Proposal","Scoping":"Scoping"};
 const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const UNASSIGNED="⚠ Unassigned";
 let HORIZON=localStorage.getItem("wrt_h")||"26", VIEW="timeline", EDIT=false, ROLE=localStorage.getItem("wrt_role")||"admin";
@@ -313,7 +313,7 @@ async function loadData(){
 }
 function hoursFor(i,iso){const a=ALLOC[i+"|"+iso];return a?a.hours:0;}
 function ovFor(i,iso){const a=ALLOC[i+"|"+iso];return a&&a.ov?a:null;}
-const FILL={z:"#F1EFE8",u:"#EFEAF7",won:"#e3eefb",cr:"#ece6f8",prop:"#fdeede"},BD={z:"#D3D1C7",u:"#7C5CCB",won:"#378ADD",cr:"#7C5CCB",prop:"#EF9F27"};
+const FILL={z:"#F1EFE8",u:"#EFEAF7",won:"#e3eefb",cr:"#ece6f8",prop:"#fdeede",scope:"#e2f3ec"},BD={z:"#D3D1C7",u:"#7C5CCB",won:"#378ADD",cr:"#7C5CCB",prop:"#EF9F27",scope:"#1D9E75"};
 function filtered(){const am=fAM.value,st=fStage.value;const todayISO=`${TODAY.getFullYear()}-${String(TODAY.getMonth()+1).padStart(2,'0')}-${String(TODAY.getDate()).padStart(2,'0')}`;return ROWS.map((e,i)=>({e,i})).filter(({e})=>(!am||e.am===am)&&(!st||e.stage===st)&&!(e.end&&e.end<todayISO));}
 
 /* ===== Header / outlook ===== */
@@ -372,7 +372,7 @@ function renderTimeline(){
       h+=`<div class="tl-track">${gridLines()}<div class="tl-today" style="left:${today}%"></div><div class="tl-bar nodates" style="left:1%;width:30%" onclick="flyProject(${i})" title="Dates missing in HubSpot">no dates — fix in HubSpot</div></div>`;
     }
   });
-  h+=`</div><div class="legend"><span><span class="sw" style="background:${SC['Closed Won']};border-color:${SC['Closed Won']}"></span>${STAGE_LABEL['Closed Won']}</span><span><span class="sw" style="background:${SC['Contract Review']};border-color:${SC['Contract Review']}"></span>Contract Review</span><span><span class="sw" style="background:${SC['Proposal']};border-color:${SC['Proposal']}"></span>Proposal</span><span class="hint">Click any project for details.</span></div></div>`;
+  h+=`</div><div class="legend"><span><span class="sw" style="background:${SC['Closed Won']};border-color:${SC['Closed Won']}"></span>${STAGE_LABEL['Closed Won']}</span><span><span class="sw" style="background:${SC['Contract Review']};border-color:${SC['Contract Review']}"></span>Contract Review</span><span><span class="sw" style="background:${SC['Proposal']};border-color:${SC['Proposal']}"></span>Proposal</span><span><span class="sw" style="background:${SC['Scoping']};border-color:${SC['Scoping']}"></span>Scoping</span><span class="hint">Click any project for details.</span></div></div>`;
   document.getElementById('view').innerHTML=h;
 }
 
@@ -435,10 +435,10 @@ function flyAdvisor(id){
 let chart;
 const FTE_HOURS=40;
 function renderPipeline(){
-  document.getElementById('view').innerHTML=`<div class="panelcard"><div class="ph"><h2>Pipeline forecast</h2><span class="sub">FTE demand by deal stage (1 FTE = ${FTE_HOURS} hrs/wk) · purple stripe = unassigned demand · click a bar to drill in</span></div><div class="chartwrap"><canvas id="fc"></canvas></div><div class="drill" id="drill"></div></div>`;
+  document.getElementById('view').innerHTML=`<div class="panelcard"><div class="ph"><h2>Pipeline forecast</h2><span class="sub">FTE demand by deal stage (1 FTE = ${FTE_HOURS} hrs/wk) · purple = unassigned demand · green = Scoping (early pipeline, mostly unstaffed) · click a bar to drill in</span></div><div class="chartwrap"><canvas id="fc"></canvas></div><div class="drill" id="drill"></div></div>`;
   const rows=filtered();const labels=WEEKS.map(w=>w.md);
-  const ds=STAGE_ORDER.map(st=>({label:STAGE_LABEL[st]||st,backgroundColor:SC[st],stack:'s',data:WEEKS.map(w=>{let t=0;rows.forEach(({e,i})=>{if(e.stage===st&&e.adv!==UNASSIGNED)t+=hoursFor(i,w.iso);});return +(t/FTE_HOURS).toFixed(2);})}));
-  ds.push({label:'Unassigned (any stage)',backgroundColor:'#7C5CCB',stack:'s',data:WEEKS.map(w=>{let t=0;rows.forEach(({e,i})=>{if(e.adv===UNASSIGNED)t+=hoursFor(i,w.iso);});return +(t/FTE_HOURS).toFixed(2);})});
+  const ds=STAGE_ORDER.map(st=>({label:STAGE_LABEL[st]||st,backgroundColor:SC[st],stack:'s',data:WEEKS.map(w=>{let t=0;rows.forEach(({e,i})=>{if(e.stage===st&&(e.adv!==UNASSIGNED||st==='Scoping'))t+=hoursFor(i,w.iso);});return +(t/FTE_HOURS).toFixed(2);})}));
+  ds.push({label:'Unassigned (Proposal and later)',backgroundColor:'#7C5CCB',stack:'s',data:WEEKS.map(w=>{let t=0;rows.forEach(({e,i})=>{if(e.adv===UNASSIGNED&&e.stage!=='Scoping')t+=hoursFor(i,w.iso);});return +(t/FTE_HOURS).toFixed(2);})});
   if(chart)chart.destroy();
   chart=new Chart(document.getElementById('fc'),{type:'bar',data:{labels,datasets:ds},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
     plugins:{legend:{labels:{usePointStyle:true,boxWidth:8}},tooltip:{callbacks:{footer:items=>{const s=items.reduce((s,it)=>s+it.parsed.y,0);return 'Total: '+s.toFixed(2)+' FTE';}}}},
@@ -460,14 +460,14 @@ function renderGrid(){
     const advCell=e.adv===UNASSIGNED?`<span class="adv-unassigned">${UNASSIGNED}</span>`:e.adv;
     h+=`<tr><td class="fix c-client">${e.client}</td><td class="fix c-sow">${e.sow}</td><td class="fix c-adv">${advCell}</td><td class="fix c-am">${e.am}</td><td class="fix c-stage"><span class="pill ${PILL[e.stage]||''}">${STAGE_LABEL[e.stage]||e.stage}</span></td>`;
     WEEKS.forEach(w=>{const a=ALLOC[i+"|"+w.iso];const v=a?a.hours:0;
-      const cc=v<=0?"z":(e.adv===UNASSIGNED?"u":PILL[e.stage]);
+      const cc=v<=0?"z":(e.adv===UNASSIGNED&&e.stage!=="Scoping"?"u":PILL[e.stage]);
       const o=a&&a.ov?a:null;
       const inner=(EDIT&&a)?`<input type="number" min="0" max="80" step="1" value="${v>0?n2(v):''}" data-i="${i}" data-iso="${w.iso}">`+(o?`<span class="dot" title="${o.note||'manual override — click for note'}" data-note="${i}|${w.iso}"></span>`:''):`${v?n2(v):''}${o?`<span class="dot" title="${o.note||'manual override'}"></span>`:''}`;
       h+=`<td class="wk ${w.firstOfMonth?'monsep':''}" style="background:${FILL[cc]};box-shadow:inset 0 0 0 ${v>0?'1px':'0'} ${BD[cc]}">${inner}</td>`;});
     h+="</tr>";
   });
   h+=`<tr class="totrow"><td class="fix c-client" style="background:var(--smoke)">Total hours</td><td class="fix c-sow" style="background:var(--smoke)"></td><td class="fix c-adv" style="background:var(--smoke)"></td><td class="fix c-am" style="background:var(--smoke)"></td><td class="fix c-stage" style="background:var(--smoke)"></td>`+WEEKS.map(w=>{let t=0;rows.forEach(({e,i})=>t+=hoursFor(i,w.iso));return `<td class="wk ${w.firstOfMonth?'monsep':''}">${t?t.toFixed(1):''}</td>`;}).join('')+`</tr></tbody></table></div>`;
-  h+=`<div class="legend"><span><span class="sw" style="background:${FILL.won};border-color:${BD.won}"></span>${STAGE_LABEL['Closed Won']}</span><span><span class="sw" style="background:${FILL.cr};border-color:${BD.cr}"></span>Contract Review</span><span><span class="sw" style="background:${FILL.prop};border-color:${BD.prop}"></span>Proposal</span><span><span class="sw" style="background:${FILL.u};border-color:${BD.u}"></span>Unassigned demand</span><span class="hint">Edits save to the shared database — everyone sees them.</span></div></div>`;
+  h+=`<div class="legend"><span><span class="sw" style="background:${FILL.won};border-color:${BD.won}"></span>${STAGE_LABEL['Closed Won']}</span><span><span class="sw" style="background:${FILL.cr};border-color:${BD.cr}"></span>Contract Review</span><span><span class="sw" style="background:${FILL.prop};border-color:${BD.prop}"></span>Proposal</span><span><span class="sw" style="background:${FILL.scope};border-color:${BD.scope}"></span>Scoping</span><span><span class="sw" style="background:${FILL.u};border-color:${BD.u}"></span>Unassigned demand</span><span class="hint">Edits save to the shared database — everyone sees them.</span></div></div>`;
   document.getElementById('view').innerHTML=h;
   if(EDIT){document.querySelectorAll('input[type=number]').forEach(inp=>inp.addEventListener('change',onEdit));document.querySelectorAll('.dot[data-note]').forEach(d=>d.addEventListener('click',onNote));}
 }
