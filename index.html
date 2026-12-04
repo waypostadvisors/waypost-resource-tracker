@@ -55,6 +55,7 @@
   .tl-mon{position:absolute;top:0;height:100%;border-left:1px solid var(--smoke);font-size:11px;font-weight:800;color:var(--ink);padding:9px 0 0 7px;white-space:nowrap;overflow:hidden}
   .tl-label{border-bottom:1px solid var(--bone);padding:7px 14px;display:flex;flex-direction:column;gap:1px;min-width:0;cursor:pointer}
   .tl-label:hover{background:var(--bone)}
+  .tl-section{grid-column:1/-1;padding:14px 14px 6px;font-size:11px;font-weight:800;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;border-bottom:1px solid var(--smoke)}
   .tl-label .c{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .tl-label .m{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .tl-track{position:relative;border-bottom:1px solid var(--bone);height:46px}
@@ -411,12 +412,45 @@ function renderPeople(){
     h+=`<div class="tl-label" onclick="flyAdvisor('${id}')"><span class="c">${name}${emp?`<span class="cap-tag" style="color:${emp==='W-2'?'#1f5e9e':'#5a3fa0'}">${emp}</span>`:''}</span><span class="m">${now.toFixed(0)}${cap?'/'+cap:''} hrs now · ${advRows.length} active · <span class="freecell ${fcls}" style="display:inline">${free}</span></span></div>`;
     h+=`<div class="tl-track">${gridLines()}<div class="tl-today" style="left:${today}%"></div>${loadCells(load,cap)}</div>`;
   });
-  const totLoad=WEEKS.map(w=>{let v=0;filtered().forEach(({e,i})=>v+=hoursFor(i,w.iso));return v;});
+  const totLoad=WEEKS.map(w=>{let v=0;rows.forEach(({e,i})=>v+=hoursFor(i,w.iso));return v;});
   const totalCap=advIds.reduce((s,id)=>s+(CAPMAP[id].cap||0),0);
   h+=`<div class="tl-label" style="font-weight:800"><span class="c">All advisors</span><span class="m">${totLoad[0].toFixed(0)}${totalCap?'/'+totalCap:''} hrs now · ${advIds.length} active advisors</span></div>`;
   h+=`<div class="tl-track" style="background:var(--smoke)">${gridLines()}<div class="tl-today" style="left:${today}%"></div>${loadCells(totLoad,totalCap)}</div>`;
-  h+=`</div><div class="legend"><span><span class="sw" style="background:var(--g-fill);border-color:var(--g-bd)"></span>Under 70% capacity</span><span><span class="sw" style="background:var(--a-fill);border-color:var(--a-bd)"></span>70–100%</span><span><span class="sw" style="background:var(--r-fill);border-color:var(--r-bd)"></span>Over capacity</span><span><span class="sw" style="background:var(--z-fill);border-color:var(--z-bd)"></span>No hours that week</span><span class="hint">Click any advisor for their active engagements.</span></div></div>`;
+  const uRows=filtered().filter(({e})=>e.adv===UNASSIGNED);
+  const uStages=STAGE_ORDER.filter(st=>st!=='Closed Won'||uRows.some(({e})=>e.stage===st));
+  if(uStages.length){
+    h+=`<div class="tl-section">Unassigned demand · hours needed with no advisor named yet</div>`;
+    uStages.forEach(st=>{
+      const g=uRows.filter(({e})=>e.stage===st);
+      const load=WEEKS.map(w=>{let v=0;g.forEach(({i})=>v+=hoursFor(i,w.iso));return v;});
+      const peak=Math.max(0,...load), deals=new Set(g.map(({e})=>e.client+'|'+e.sow)).size;
+      const label=st==='Closed Won'?'Active Projects (unstaffed)':STAGE_LABEL[st]||st;
+      h+=`<div class="tl-label" onclick="flyUnassigned('${st}')"><span class="c"><span class="pill ${PILL[st]}">${label}</span></span><span class="m">${(load[0]||0).toFixed(0)} hrs now · peak ${peak.toFixed(0)} hrs/wk · ${deals} deal${deals===1?'':'s'}</span></div>`;
+      h+=`<div class="tl-track">${gridLines()}<div class="tl-today" style="left:${today}%"></div>${stageCells(load,PILL[st])}</div>`;
+    });
+  }
+  h+=`</div><div class="legend"><span><span class="sw" style="background:var(--g-fill);border-color:var(--g-bd)"></span>Under 70% capacity</span><span><span class="sw" style="background:var(--a-fill);border-color:var(--a-bd)"></span>70–100%</span><span><span class="sw" style="background:var(--r-fill);border-color:var(--r-bd)"></span>Over capacity</span><span><span class="sw" style="background:var(--z-fill);border-color:var(--z-bd)"></span>No hours that week</span>${uStages.map(st=>`<span><span class="sw" style="background:${FILL[PILL[st]]};border-color:${BD[PILL[st]]}"></span>Unassigned: ${st==='Closed Won'?'Active Projects':STAGE_LABEL[st]}</span>`).join('')}<span class="hint">Click any advisor or unassigned row for the engagements behind it.</span></div></div>`;
   document.getElementById('view').innerHTML=h;
+}
+function stageCells(load,key){
+  return WEEKS.map((w,k)=>{
+    const l=pctX(w.ws),r=pctX(w.we),wd=Math.max(0.3,r-l),v=load[k];
+    if(v<=0)return '';
+    return `<div style="position:absolute;top:3px;bottom:3px;left:${l}%;width:${wd}%;background:${FILL[key]};box-shadow:inset 0 0 0 1px ${BD[key]};border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;color:#3a444c;overflow:hidden;white-space:nowrap" title="${w.md}–${w.mdEnd}: ${v.toFixed(1)} hrs unassigned">${n2(v)}</div>`;
+  }).join('');
+}
+function flyUnassigned(st){
+  const rows=filtered().filter(({e})=>e.adv===UNASSIGNED&&e.stage===st);
+  const f=document.getElementById('flyout');
+  const label=st==='Closed Won'?'Active Projects (unstaffed)':STAGE_LABEL[st]||st;
+  f.innerHTML=`<button class="x" onclick="closeFly()">×</button><div class="ftag">Unassigned demand</div><h3>${label}</h3>`+
+    (rows.length?rows.map(({e,i})=>{
+      const wkv=WEEKS.filter(w=>hoursFor(i,w.iso)>0);
+      const avg=wkv.length?n2(wkv.reduce((s,w)=>s+hoursFor(i,w.iso),0)/wkv.length):0;
+      return `<div class="frow"><span>${e.client} · ${e.sow}<br><span class="hint">${e.start||'no start date'} to ${e.end||'no end date'} · AM ${e.am}</span></span><b>${avg?avg+' hrs/wk':'No hours set'}</b></div>`;
+    }).join(''):`<p class="hint">Nothing unassigned in the current filter/horizon.</p>`)+
+    `<p class="hint" style="margin-top:14px">Name an advisor on the deal in HubSpot, then click "Sync now," to move these hours onto that advisor's row.</p>`;
+  f.classList.add('open');document.getElementById('backdrop').classList.add('open');
 }
 function flyAdvisor(id){
   const rows=filtered().filter(({e})=>e.advId===id);
